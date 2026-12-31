@@ -1,1 +1,742 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a3cff">
+<link rel="manifest" href="manifest.json">
+<title>LOVE AI</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f7f7f9; --card:#fff; --text:#1d1d1f; --muted:#6b6b72; --accent:#7a3cff; --line:#e3e3e8; --warn:#c62828; --ok:#1b7f3b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121214; --card:#1d1d21; --text:#f2f2f5; --muted:#9a9aa3; --accent:#a57bff; --line:#2c2c33; --warn:#ff6b6b; --ok:#5fd383; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  .app { max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+  header { padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  header h1 { font-size:18px; margin:0; }
+  .hdr { display:flex; gap:8px; align-items:center; }
+  .status { font-size:12px; padding:6px 10px; border-radius:999px; background:var(--line); color:var(--muted); }
+  .status.online { color:var(--ok); }
+  .lang { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .lang button { width:auto; padding:6px 10px; font-size:12px; border-radius:0; background:transparent; color:var(--muted); }
+  .lang button.active { background:var(--accent); color:#fff; }
+  main.view { flex:1; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  p { margin:0 0 8px; line-height:1.55; color:var(--muted); }
+  label { color:var(--muted); font-size:14px; }
+  input { width:100%; font:inherit; padding:12px; margin-top:6px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  button { font:inherit; padding:12px 14px; border-radius:10px; border:none; background:var(--accent); color:#fff; cursor:pointer; width:100%; margin-top:8px; }
+  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  button.danger { background:var(--warn); }
+  button.linkbtn { background:none; color:var(--accent); width:auto; padding:6px 0; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .msg { font-size:14px; min-height:20px; margin-top:6px; color:var(--ok); }
+  .msg.err { color:var(--warn); }
+  .row { display:flex; gap:8px; }
+  .row > input { flex:1; margin-top:0; }
+  .row > button { flex:0 0 auto; width:auto; margin-top:0; }
+  .code { font-family:monospace; font-size:20px; letter-spacing:2px; padding:12px; background:var(--bg); border-radius:10px; text-align:center; }
+  .check { display:flex; gap:8px; align-items:center; margin:12px 0; color:var(--text); }
+  .check input { width:auto; margin:0; }
+  .stack { display:flex; flex-direction:column; gap:4px; margin-top:12px; }
+  .hidden { display:none !important; }
+  .chat { display:flex; flex-direction:column; gap:10px; min-height:200px; max-height:50vh; overflow-y:auto; }
+  .bubble { padding:10px 12px; border-radius:12px; max-width:85%; line-height:1.5; white-space:pre-wrap; }
+  .bubble.user { align-self:flex-end; background:var(--accent); color:#fff; }
+  .bubble.ai { align-self:flex-start; background:var(--bg); border:1px solid var(--line); }
+  .mem { border-bottom:1px solid var(--line); padding:10px 0; }
+  .mem:last-child { border-bottom:none; }
+  .meta { font-size:12px; color:var(--muted); }
+  .avatar-wrap { display:flex; flex-direction:column; align-items:center; }
+  .avatar { width:150px; height:auto; }
+  .avatar .blink { animation:blink 4s infinite; transform-origin:center; }
+  .avatar .mouth { transition:all .15s; }
+  .avatar.idle .body { animation:bob 3s ease-in-out infinite; }
+  .avatar.speaking .body { animation:bob .5s ease-in-out infinite; }
+  .avatar.speaking .mouth { animation:talk .3s steps(2) infinite; transform-origin:center; }
+  .avatar.listening .ear { animation:wiggle .8s ease-in-out infinite; transform-origin:center; }
+  .dots { opacity:0; }
+  .avatar.thinking .dots { opacity:1; }
+  .avatar.thinking .dots circle { animation:dot 1.2s infinite; }
+  .avatar.thinking .dots circle:nth-child(2) { animation-delay:.2s; }
+  .avatar.thinking .dots circle:nth-child(3) { animation-delay:.4s; }
+  .char-name { font-size:13px; color:var(--muted); }
+  @keyframes blink { 0%,92%,100% { transform:scaleY(1); } 95% { transform:scaleY(.1); } }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+  @keyframes talk { 0% { transform:scaleY(1); } 50% { transform:scaleY(.4); } 100% { transform:scaleY(1); } }
+  @keyframes wiggle { 0%,100% { transform:rotate(0deg); } 50% { transform:rotate(-6deg); } }
+  @keyframes dot { 0%,80%,100% { opacity:.2; } 40% { opacity:1; } }
+  nav { display:flex; border-top:1px solid var(--line); background:var(--card); }
+  nav button { border-radius:0; background:transparent; color:var(--muted); padding:12px 4px; font-size:14px; margin:0; }
+  nav button.active { color:var(--accent); font-weight:600; }
+  .lockNote { font-size:13px; color:var(--warn); }
+  .danger-card { border-color:var(--warn); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>LOVE AI</h1>
+    <div class="hdr">
+      <span class="status" id="netStatus"></span>
+      <div class="lang">
+        <button type="button" data-lang="hi">हिंदी</button>
+        <button type="button" data-lang="en">English</button>
+      </div>
+    </div>
+  </header>
 
+  <!-- पहली बार -->
+  <main id="vWelcome" class="view hidden">
+    <div class="card">
+      <h2 data-i18n="welcomeTitle"></h2>
+      <p data-i18n="welcomeText"></p>
+      <button id="bSetup" data-i18n="setPin"></button>
+    </div>
+  </main>
+
+  <!-- PIN और रिकवरी कोड -->
+  <main id="vSetup" class="view hidden">
+    <div class="card">
+      <h2 data-i18n="setupTitle"></h2>
+      <input type="password" inputmode="numeric" maxlength="6" id="sPin1" data-ph="newPin">
+      <input type="password" inputmode="numeric" maxlength="6" id="sPin2" data-ph="again">
+      <div class="msg" id="sMsg"></div>
+      <button id="bSetupGo" data-i18n="next"></button>
+    </div>
+    <div class="card hidden" id="recBox">
+      <h2 data-i18n="recTitle"></h2>
+      <p data-i18n="recText"></p>
+      <div class="code" id="recCode"></div>
+      <label class="check"><input type="checkbox" id="recOk"> <span data-i18n="recCheck"></span></label>
+      <button id="bOpen" disabled data-i18n="openApp"></button>
+    </div>
+  </main>
+
+  <!-- लॉगिन -->
+  <main id="vLogin" class="view hidden">
+    <div class="card">
+      <h2 data-i18n="loginTitle"></h2>
+      <input type="password" inputmode="numeric" maxlength="6" id="lPin" data-ph="pin">
+      <div class="msg err" id="lMsg"></div>
+      <button id="bLogin" data-i18n="open"></button>
+      <p class="lockNote hidden" id="lockNote"></p>
+      <button class="linkbtn" id="bForgot" data-i18n="forgot"></button>
+    </div>
+  </main>
+
+  <!-- रिकवरी -->
+  <main id="vRecover" class="view hidden">
+    <div class="card">
+      <h2 data-i18n="recoverTitle"></h2>
+      <p data-i18n="recoverText"></p>
+      <input id="rCode" data-ph="code">
+      <input type="password" inputmode="numeric" maxlength="6" id="rPin" data-ph="newPin">
+      <div class="msg err" id="rMsg"></div>
+      <button id="bRecover" data-i18n="resetPin"></button>
+      <button class="secondary" id="bBack" data-i18n="back"></button>
+    </div>
+  </main>
+
+  <!-- चैट -->
+  <main id="vChat" class="view hidden">
+    <div class="avatar-wrap">
+      <svg id="avatar" class="avatar idle" viewBox="0 0 200 300" role="img" aria-label="LOVE AI character">
+        <g class="body">
+          <rect x="72" y="200" width="22" height="70" rx="10" fill="#3d3d6b" stroke="#5a3d2b" stroke-width="3"/>
+          <rect x="106" y="200" width="22" height="70" rx="10" fill="#3d3d6b" stroke="#5a3d2b" stroke-width="3"/>
+          <ellipse cx="83" cy="274" rx="16" ry="8" fill="#2b1b12"/>
+          <ellipse cx="117" cy="274" rx="16" ry="8" fill="#2b1b12"/>
+          <path d="M58 178 Q100 186 142 178 L152 218 Q100 230 48 218 Z" fill="#3d3d6b" stroke="#5a3d2b" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M70 140 Q100 128 130 140 L142 180 Q100 188 58 180 Z" fill="#ff6fa3" stroke="#5a3d2b" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M70 146 Q50 170 54 198" fill="none" stroke="#ffe0b8" stroke-width="14" stroke-linecap="round"/>
+          <circle cx="54" cy="202" r="9" fill="#ffe0b8" stroke="#5a3d2b" stroke-width="2.5"/>
+          <path d="M130 146 Q150 170 146 198" fill="none" stroke="#ffe0b8" stroke-width="14" stroke-linecap="round"/>
+          <circle cx="146" cy="202" r="9" fill="#ffe0b8" stroke="#5a3d2b" stroke-width="2.5"/>
+          <rect x="91" y="118" width="18" height="16" fill="#ffe0b8"/>
+          <g class="ear"><ellipse cx="42" cy="82" rx="12" ry="20" fill="#ffd6a8" stroke="#5a3d2b" stroke-width="3"/></g>
+          <g class="ear"><ellipse cx="158" cy="82" rx="12" ry="20" fill="#ffd6a8" stroke="#5a3d2b" stroke-width="3"/></g>
+          <circle cx="100" cy="82" r="58" fill="#ffe0b8" stroke="#5a3d2b" stroke-width="3"/>
+          <path d="M40 80 Q40 22 100 20 Q160 22 160 80 Q150 130 152 150 Q140 146 136 118 Q132 92 118 86 Q96 74 74 88 Q64 100 64 118 Q60 146 48 150 Q40 130 40 80 Z" fill="#5a2e1a" stroke="#5a3d2b" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M74 88 Q96 74 118 86 Q100 66 74 88 Z" fill="#5a2e1a"/>
+          <path d="M92 40 Q104 34 112 40" fill="none" stroke="#ff6fa3" stroke-width="4" stroke-linecap="round"/>
+          <g class="blink">
+            <circle cx="78" cy="88" r="7" fill="#2b1b12"/>
+            <circle cx="122" cy="88" r="7" fill="#2b1b12"/>
+            <circle cx="80" cy="85" r="2.5" fill="#fff"/>
+            <circle cx="124" cy="85" r="2.5" fill="#fff"/>
+          </g>
+          <ellipse cx="62" cy="106" rx="8" ry="5" fill="#ff8fa3" opacity=".6"/>
+          <ellipse cx="138" cy="106" rx="8" ry="5" fill="#ff8fa3" opacity=".6"/>
+          <path class="mouth" d="M88 110 Q100 122 112 110" fill="none" stroke="#5a3d2b" stroke-width="3" stroke-linecap="round"/>
+          <g class="dots" fill="#7a3cff">
+            <circle cx="150" cy="20" r="4"/>
+            <circle cx="162" cy="12" r="4"/>
+            <circle cx="174" cy="4" r="4"/>
+          </g>
+        </g>
+      </svg>
+      <div class="char-name" id="charName"></div>
+    </div>
+    <div class="card chat" id="chatLog"></div>
+    <div class="row">
+      <input id="cIn" data-ph="chatPh">
+      <button id="bSend" data-i18n="send"></button>
+    </div>
+  </main>
+
+  <!-- मेमोरी -->
+  <main id="vMemory" class="view hidden">
+    <div class="card">
+      <h2 data-i18n="memTitle"></h2>
+      <div class="row">
+        <input id="mIn" data-ph="memPh">
+        <button id="bAddMem" data-i18n="add"></button>
+      </div>
+      <div id="memList" style="margin-top:10px"></div>
+    </div>
+  </main>
+
+  <!-- सेटिंग्स -->
+  <main id="vSettings" class="view hidden">
+    <div class="card">
+      <h2 data-i18n="setTitle"></h2>
+      <label data-i18n="proxyLabel"></label>
+      <input id="proxyIn" data-ph="proxyPh">
+      <div class="stack">
+        <button class="secondary" id="bSaveProxy" data-i18n="save"></button>
+        <button class="secondary" id="bExport" data-i18n="export"></button>
+        <button class="secondary" id="bLockNow" data-i18n="lockNow"></button>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="changePinTitle"></h2>
+      <input type="password" inputmode="numeric" maxlength="6" id="cpOld" data-ph="oldPin">
+      <input type="password" inputmode="numeric" maxlength="6" id="cpNew" data-ph="newPin">
+      <div class="msg" id="cpMsg"></div>
+      <button class="secondary" id="bChangePin" data-i18n="changePin"></button>
+    </div>
+    <div class="card danger-card">
+      <h2 data-i18n="destroyTitle"></h2>
+      <p data-i18n="destroyText"></p>
+      <input id="dPhrase" data-ph="phrasePh">
+      <input type="password" inputmode="numeric" maxlength="6" id="dPin" data-ph="pin">
+      <label class="check"><input type="radio" name="scope" value="data" checked> <span data-i18n="scopeData"></span></label>
+      <label class="check"><input type="radio" name="scope" value="all"> <span data-i18n="scopeAll"></span></label>
+      <label class="check"><input type="checkbox" id="dOk"> <span data-i18n="destroyCheck"></span></label>
+      <div class="msg" id="dMsg"></div>
+      <button class="danger" id="bDestroy" data-i18n="destroyBtn"></button>
+    </div>
+  </main>
+
+  <nav id="nav" class="hidden">
+    <button data-go="vChat" class="active" data-i18n="navChat"></button>
+    <button data-go="vMemory" data-i18n="navMemory"></button>
+    <button data-go="vSettings" data-i18n="navSettings"></button>
+  </nav>
+</div>
+
+<script>
+// ===== सेटिंग्स =====
+const DB_NAME = "loveai", STORE = "kv";
+const PHRASE = "LOVE AI, SELF DESTRUCT";
+const ITER = 250000;          // PBKDF2 के चक्र; धीमे फ़ोन पर कुछ सेकंड लग सकते हैं
+const MAX_FAILS = 5, LOCK_MS = 30000;
+
+// ===== भाषा =====
+const T = {
+  hi: {
+    appName: "LOVE AI", online: "ऑनलाइन", offline: "ऑफ़लाइन: सेव डेटा",
+    welcomeTitle: "स्वागत है", welcomeText: "यह ऐप केवल आपके लिए है। इसमें कोई साइन-अप या सार्वजनिक प्रोफ़ाइल नहीं है।",
+    setPin: "PIN सेट करें", setupTitle: "6 अंकों का PIN चुनें", newPin: "नया PIN", again: "PIN फिर से लिखें",
+    next: "आगे बढ़ें", pinBad: "PIN 6 अंकों का होना चाहिए।", pinMismatch: "दोनों PIN मेल नहीं खाते।",
+    recTitle: "रिकवरी कोड", recText: "PIN भूलने पर यही कोड काम आएगा। इसे कागज़ पर लिखकर सुरक्षित रखें। यह दोबारा नहीं दिखेगा।",
+    recCheck: "मैंने कोड लिख लिया है", openApp: "ऐप खोलें",
+    loginTitle: "PIN डालें", pin: "PIN", open: "खोलें", forgot: "PIN भूल गए?",
+    wrong: n => `गलत PIN। ${n} प्रयास बाकी।`, locked: s => `बहुत गलत प्रयास। ${s} सेकंड बाद फिर कोशिश करें।`,
+    recoverTitle: "रिकवरी कोड से PIN बदलें", recoverText: "रिकवरी कोड और नया PIN डालें।",
+    code: "रिकवरी कोड", resetPin: "नया PIN सेट करें", back: "वापस", recBad: "रिकवरी कोड गलत है।",
+    greeting: "नमस्ते, मैं LOVE AI हूँ। आप क्या जानना चाहते हैं?", chatPh: "संदेश लिखें", send: "भेजें",
+    noAI: "AI अभी उपलब्ध नहीं है (इंटरनेट या AI कनेक्शन नहीं)।", aiErr: "AI से जवाब नहीं मिला। बाद में फिर कोशिश करें।",
+    memTitle: "मेमोरी", memPh: "नई याद लिखें", add: "जोड़ें", noMem: "अभी कोई याद नहीं है।",
+    memSource: "स्रोत: आपने लिखा", edit: "संपादित", del: "हटाएँ", editPrompt: "नया पाठ:",
+    navChat: "चैट", navMemory: "मेमोरी", navSettings: "सेटिंग्स",
+    setTitle: "सेटिंग्स", proxyLabel: "AI सर्वर का लिंक (प्रॉक्सी)", proxyPh: "https://...", save: "सेव करें",
+    export: "मेमोरी निर्यात करें", exportWarn: "यह फ़ाइल बिना एन्क्रिप्शन के होगी। इसे सुरक्षित रखें। जारी रखें?",
+    lockNow: "अभी लॉक करें", changePinTitle: "PIN बदलें", oldPin: "पुराना PIN", changePin: "PIN बदलें",
+    changeOk: "PIN बदल गया।", pinErr: "PIN गलत है।",
+    destroyTitle: "Emergency Destroy", destroyText: "यह कार्रवाई वापस नहीं होगी। वाक्य, PIN और पुष्टि, तीनों ज़रूरी हैं।",
+    phrasePh: "LOVE AI, SELF DESTRUCT", scopeData: "केवल LOVE AI का डेटा मिटाएँ", scopeAll: "ऐप को पूरी तरह रीसेट करें",
+    destroyCheck: "मैं समझता हूँ कि यह वापस नहीं होगा", destroyBtn: "मिटाएँ", destroyBad: "वाक्य, PIN या पुष्टि सही नहीं है।",
+    destroyDone: "मिटाना पूरा हुआ। ऐप के बाहर की बैकअप कॉपी या फ़ोन के OS का डेटा इस ऐप के नियंत्रण में नहीं है।",
+    proxyBad: "लिंक https:// से शुरू होना चाहिए।", saved: "सेव हो गया।"
+  },
+  en: {
+    appName: "LOVE AI", online: "Online", offline: "Offline: saved data only",
+    welcomeTitle: "Welcome", welcomeText: "This app is for you only. There is no sign-up or public profile.",
+    setPin: "Set PIN", setupTitle: "Choose a 6-digit PIN", newPin: "New PIN", again: "Enter PIN again",
+    next: "Continue", pinBad: "PIN must be 6 digits.", pinMismatch: "The two PINs do not match.",
+    recTitle: "Recovery code", recText: "If you forget your PIN, this code will help. Write it down and keep it safe. It will not be shown again.",
+    recCheck: "I have written the code down", openApp: "Open app",
+    loginTitle: "Enter PIN", pin: "PIN", open: "Open", forgot: "Forgot PIN?",
+    wrong: n => `Wrong PIN. ${n} attempts left.`, locked: s => `Too many wrong attempts. Try again in ${s} seconds.`,
+    recoverTitle: "Reset PIN with recovery code", recoverText: "Enter the recovery code and a new PIN.",
+    code: "Recovery code", resetPin: "Set new PIN", back: "Back", recBad: "The recovery code is wrong.",
+    greeting: "Hello, I am LOVE AI. What would you like to know?", chatPh: "Type a message", send: "Send",
+    noAI: "AI is not available right now (no internet or AI connection).", aiErr: "No reply from AI. Please try again later.",
+    memTitle: "Memory", memPh: "Write a new memory", add: "Add", noMem: "No memories yet.",
+    memSource: "Source: written by you", edit: "Edit", del: "Delete", editPrompt: "New text:",
+    navChat: "Chat", navMemory: "Memory", navSettings: "Settings",
+    setTitle: "Settings", proxyLabel: "AI server link (proxy)", proxyPh: "https://...", save: "Save",
+    export: "Export memory", exportWarn: "This file will not be encrypted. Keep it safe. Continue?",
+    lockNow: "Lock now", changePinTitle: "Change PIN", oldPin: "Current PIN", changePin: "Change PIN",
+    changeOk: "PIN changed.", pinErr: "PIN is wrong.",
+    destroyTitle: "Emergency Destroy", destroyText: "This cannot be undone. The phrase, PIN and confirmation are all required.",
+    phrasePh: "LOVE AI, SELF DESTRUCT", scopeData: "Erase only LOVE AI data", scopeAll: "Fully reset the app",
+    destroyCheck: "I understand this cannot be undone", destroyBtn: "Erase", destroyBad: "The phrase, PIN or confirmation is not correct.",
+    destroyDone: "Erase complete. Backup copies outside the app or OS data are not under this app's control.",
+    proxyBad: "The link must start with https://", saved: "Saved."
+  }
+};
+const t = (k, ...a) => { const v = T[lang][k]; return typeof v === "function" ? v(...a) : v; };
+
+// ===== स्थिति (केवल मेमोरी में) =====
+let db = null, DEK = null, data = null, meta = null, lang = "hi";
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+// ===== IndexedDB =====
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function dbGet(k) {
+  return new Promise((res, rej) => {
+    const q = db.transaction(STORE).objectStore(STORE).get(k);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+function dbPut(k, v) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(v, k);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+function dbDelete(k) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(k);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+function dbClear() {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+// ===== एन्क्रिप्शन (AES-GCM + PBKDF2) =====
+function randBytes(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+function toB64(u8) { let s = ""; for (const b of u8) s += String.fromCharCode(b); return btoa(s); }
+function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+
+async function deriveKEK(secret, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: ITER, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+async function aesEncrypt(key, bytes) {
+  const iv = randBytes(12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes));
+  return { iv: toB64(iv), ct: toB64(ct) };
+}
+async function aesDecrypt(key, obj) {
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(obj.iv) }, key, fromB64(obj.ct));
+  return new Uint8Array(pt);
+}
+async function importDEK(raw) {
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+function genRecovery() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const b = randBytes(16);
+  let out = "";
+  for (const x of b) out += chars[x % chars.length];
+  return out;
+}
+function formatCode(c) { return c.match(/.{1,4}/g).join("-"); }
+function normCode(c) { return c.replace(/[^a-z0-9]/gi, "").toUpperCase(); }
+
+async function setPinWrap(m, pin, raw) {
+  const salt = randBytes(16);
+  const kek = await deriveKEK(pin, salt);
+  m.pinSalt = toB64(salt);
+  m.pinWrap = await aesEncrypt(kek, raw);
+  m.fails = 0; m.lockedUntil = 0;
+  await dbPut("meta", m);
+}
+
+async function createVault(pin) {
+  const raw = randBytes(32);
+  const code = genRecovery();
+  const recSalt = randBytes(16);
+  const recKEK = await deriveKEK(normCode(code), recSalt);
+  meta = { pinSalt: "", pinWrap: null, recSalt: toB64(recSalt), recWrap: await aesEncrypt(recKEK, raw), fails: 0, lockedUntil: 0 };
+  await setPinWrap(meta, pin, raw);
+  DEK = await importDEK(raw);
+  data = emptyData();
+  await saveData();
+  return code;
+}
+
+// PIN से खोलना। गलत PIN पर error देता है।
+async function unlockWithPin(pin) {
+  meta = await dbGet("meta");
+  const kek = await deriveKEK(pin, fromB64(meta.pinSalt));
+  const raw = await aesDecrypt(kek, meta.pinWrap);
+  DEK = await importDEK(raw);
+  return raw;
+}
+
+async function recoverWithCode(code, newPin) {
+  meta = await dbGet("meta");
+  const kek = await deriveKEK(normCode(code), fromB64(meta.recSalt));
+  const raw = await aesDecrypt(kek, meta.recWrap);
+  DEK = await importDEK(raw);
+  await setPinWrap(meta, newPin, raw);
+}
+
+function emptyData() { return { memories: [], chat: [], proxyUrl: "" }; }
+async function loadData() {
+  const d = await dbGet("data");
+  if (!d) return emptyData();
+  return JSON.parse(dec.decode(await aesDecrypt(DEK, d)));
+}
+async function saveData() {
+  await dbPut("data", await aesEncrypt(DEK, enc.encode(JSON.stringify(data))));
+}
+
+// ===== स्क्रीन और भाषा =====
+function show(v) {
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("hidden", s.id !== v));
+  $("nav").classList.toggle("hidden", !(DEK && ["vChat", "vMemory", "vSettings"].includes(v)));
+}
+function updateNet() {
+  $("netStatus").textContent = navigator.onLine ? t("online") : t("offline");
+  $("netStatus").classList.toggle("online", navigator.onLine);
+}
+function setMood(m) {
+  const av = $("avatar");
+  av.classList.remove("idle", "listening", "thinking", "speaking");
+  av.classList.add(m);
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t("appName");
+  document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll("[data-ph]").forEach(e => e.placeholder = t(e.dataset.ph));
+  document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+  $("charName").textContent = lang === "hi" ? "लव" : "Love";
+  updateNet();
+  renderChat();
+  renderMemory();
+  renderSettings();
+}
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { lang = b.dataset.lang; applyLang(); });
+
+// ===== लॉक और लॉगिन =====
+function lockApp() {
+  DEK = null; data = null;
+  $("cIn").value = ""; $("chatLog").innerHTML = "";
+  show("vLogin");
+  refreshLockUI();
+}
+async function refreshLockUI() {
+  meta = await dbGet("meta");
+  const left = Math.ceil((meta.lockedUntil - Date.now()) / 1000);
+  if (left > 0) {
+    $("lockNote").textContent = t("locked", left);
+    $("lockNote").classList.remove("hidden");
+    $("bLogin").disabled = true;
+    setTimeout(refreshLockUI, 1000);
+  } else {
+    $("lockNote").classList.add("hidden");
+    $("bLogin").disabled = false;
+  }
+}
+async function enterApp() {
+  data = await loadData();
+  $("lPin").value = ""; $("cIn").value = "";
+  applyLang();
+  show("vChat");
+}
+
+// ===== पहली बार का सेटअप =====
+$("bSetup").onclick = () => show("vSetup");
+$("bSetupGo").onclick = async () => {
+  const a = $("sPin1").value.trim(), b = $("sPin2").value.trim();
+  const msg = $("sMsg");
+  if (!/^\d{6}$/.test(a)) { msg.className = "msg err"; msg.textContent = t("pinBad"); return; }
+  if (a !== b) { msg.className = "msg err"; msg.textContent = t("pinMismatch"); return; }
+  $("bSetupGo").disabled = true;
+  msg.className = "msg"; msg.textContent = "...";
+  const code = await createVault(a);
+  $("recCode").textContent = formatCode(code);
+  $("recBox").classList.remove("hidden");
+  msg.textContent = "";
+};
+$("recOk").onchange = () => { $("bOpen").disabled = !$("recOk").checked; };
+$("bOpen").onclick = () => enterApp();
+
+// ===== लॉगिन =====
+$("bLogin").onclick = async () => {
+  const pin = $("lPin").value.trim();
+  $("lPin").value = "";
+  meta = await dbGet("meta");
+  if (meta.lockedUntil > Date.now()) return refreshLockUI();
+  try {
+    await unlockWithPin(pin);
+    meta.fails = 0;
+    await dbPut("meta", meta);
+    await enterApp();
+  } catch (e) {
+    meta.fails++;
+    if (meta.fails >= MAX_FAILS) { meta.lockedUntil = Date.now() + LOCK_MS; meta.fails = 0; }
+    await dbPut("meta", meta);
+    if (meta.lockedUntil > Date.now()) {
+      $("lMsg").textContent = "";
+      refreshLockUI();
+    } else {
+      $("lMsg").textContent = t("wrong", MAX_FAILS - meta.fails);
+    }
+  }
+};
+$("bForgot").onclick = () => show("vRecover");
+$("bBack").onclick = () => show("vLogin");
+$("bRecover").onclick = async () => {
+  const code = $("rCode").value, pin = $("rPin").value.trim();
+  const msg = $("rMsg");
+  if (!/^\d{6}$/.test(pin)) { msg.textContent = t("pinBad"); return; }
+  try {
+    await recoverWithCode(code, pin);
+    $("rCode").value = ""; $("rPin").value = ""; msg.textContent = "";
+    await enterApp();
+  } catch (e) {
+    msg.textContent = t("recBad");
+  }
+};
+
+// ===== चैट =====
+function addBubble(who, text) {
+  const d = document.createElement("div");
+  d.className = "bubble " + who;
+  d.textContent = text;
+  $("chatLog").appendChild(d);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+}
+function renderChat() {
+  if (!data) return;
+  $("chatLog").innerHTML = "";
+  if (!data.chat.length) addBubble("ai", t("greeting"));
+  data.chat.forEach(m => addBubble(m.role, m.text));
+}
+async function askAI(text) {
+  if (!navigator.onLine || !data.proxyUrl) return null;
+  const r = await fetch(data.proxyUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: text })
+  });
+  if (!r.ok) throw new Error("proxy");
+  const j = await r.json();
+  return String(j.reply || "");
+}
+$("bSend").onclick = async () => {
+  const text = $("cIn").value.trim();
+  if (!text) return;
+  $("cIn").value = "";
+  addBubble("user", text);
+  data.chat.push({ role: "user", text });
+  setMood("thinking");
+  let reply = null, failed = false;
+  try { reply = await askAI(text); } catch (e) { failed = true; }
+  let out;
+  if (reply) out = reply;
+  else if (failed) out = t("aiErr");
+  else out = t("noAI");
+  setMood("speaking");
+  addBubble("ai", out);
+  data.chat.push({ role: "ai", text: out });
+  data.chat = data.chat.slice(-200);
+  await saveData();
+  setTimeout(() => setMood("idle"), 2500);
+};
+$("cIn").addEventListener("keydown", e => { if (e.key === "Enter") $("bSend").click(); });
+
+// ===== मेमोरी =====
+function today() { return new Date().toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN"); }
+function btn(label, cls, fn) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  if (cls) b.className = cls;
+  b.onclick = fn;
+  return b;
+}
+function renderMemory() {
+  if (!data) return;
+  const list = $("memList");
+  list.innerHTML = "";
+  if (!data.memories.length) {
+    const p = document.createElement("p");
+    p.textContent = t("noMem");
+    list.appendChild(p);
+    return;
+  }
+  data.memories.forEach(m => {
+    const d = document.createElement("div");
+    d.className = "mem";
+    const tx = document.createElement("div");
+    tx.textContent = m.text;
+    const mt = document.createElement("div");
+    mt.className = "meta";
+    mt.textContent = `${m.date} · ${t("memSource")}`;
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginTop = "6px";
+    row.append(
+      btn(t("edit"), "secondary", async () => {
+        const nv = prompt(t("editPrompt"), m.text);
+        if (nv && nv.trim()) { m.text = nv.trim(); m.date = today(); await saveData(); renderMemory(); }
+      }),
+      btn(t("del"), "danger", async () => {
+        data.memories = data.memories.filter(k => k !== m);
+        await saveData();
+        renderMemory();
+      })
+    );
+    d.append(tx, mt, row);
+    list.appendChild(d);
+  });
+}
+$("bAddMem").onclick = async () => {
+  const v = $("mIn").value.trim();
+  if (!v) return;
+  data.memories.push({ id: Date.now(), text: v, date: today() });
+  $("mIn").value = "";
+  await saveData();
+  renderMemory();
+};
+
+// ===== सेटिंग्स =====
+function renderSettings() {
+  if (!data) return;
+  $("proxyIn").value = data.proxyUrl || "";
+}
+$("bSaveProxy").onclick = async () => {
+  const v = $("proxyIn").value.trim();
+  if (v && !/^https:\/\//i.test(v) && !/^http:\/\/localhost/i.test(v)) { alert(t("proxyBad")); return; }
+  data.proxyUrl = v;
+  await saveData();
+  alert(t("saved"));
+};
+$("bExport").onclick = () => {
+  if (!confirm(t("exportWarn"))) return;
+  const blob = new Blob([JSON.stringify(data.memories, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "love-ai-memory.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("bLockNow").onclick = () => lockApp();
+
+$("bChangePin").onclick = async () => {
+  const o = $("cpOld").value.trim(), n = $("cpNew").value.trim();
+  const msg = $("cpMsg");
+  if (!/^\d{6}$/.test(n)) { msg.className = "msg err"; msg.textContent = t("pinBad"); return; }
+  try {
+    const raw = await unlockWithPin(o);
+    await setPinWrap(meta, n, raw);
+    msg.className = "msg"; msg.textContent = t("changeOk");
+    $("cpOld").value = ""; $("cpNew").value = "";
+  } catch (e) {
+    msg.className = "msg err"; msg.textContent = t("pinErr");
+  }
+};
+
+// ===== Emergency Destroy =====
+$("bDestroy").onclick = async () => {
+  const msg = $("dMsg");
+  const fail = () => { msg.className = "msg err"; msg.textContent = t("destroyBad"); };
+  if ($("dPhrase").value.trim() !== PHRASE || !$("dOk").checked) return fail();
+  meta = await dbGet("meta");
+  if (meta.lockedUntil > Date.now()) return fail();
+  const scope = document.querySelector('input[name="scope"]:checked').value;
+  try {
+    await unlockWithPin($("dPin").value.trim());
+  } catch (e) {
+    meta = await dbGet("meta");
+    meta.fails++;
+    if (meta.fails >= MAX_FAILS) { meta.lockedUntil = Date.now() + LOCK_MS; meta.fails = 0; }
+    await dbPut("meta", meta);
+    return fail();
+  }
+  $("dPhrase").value = ""; $("dPin").value = ""; $("dOk").checked = false;
+  if (scope === "data") {
+    await dbDelete("data");
+    data = emptyData();
+    msg.className = "msg"; msg.textContent = t("destroyDone");
+    applyLang();
+  } else {
+    await dbClear();
+    DEK = null; data = null; meta = null;
+    msg.className = "msg"; msg.textContent = t("destroyDone");
+    setTimeout(() => location.reload(), 3000);
+  }
+};
+
+// ===== नेविगेशन =====
+document.querySelectorAll("nav button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    show(b.dataset.go);
+    if (b.dataset.go === "vMemory") renderMemory();
+    if (b.dataset.go === "vSettings") renderSettings();
+  };
+});
+
+// ===== शुरुआत =====
+async function init() {
+  db = await openDB();
+  meta = await dbGet("meta");
+  window.addEventListener("online", updateNet);
+  window.addEventListener("offline", updateNet);
+  // ऐप से बाहर जाने पर अपने-आप लॉक
+  document.addEventListener("visibilitychange", () => { if (document.hidden && DEK) lockApp(); });
+  applyLang();
+  if (meta) { show("vLogin"); refreshLockUI(); } else { show("vWelcome"); }
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+}
+init();
+</script>
+</body>
+</html>
